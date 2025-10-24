@@ -381,6 +381,22 @@ class Parameter(inspect.Parameter):
 
 
 def signature(func: Callable):
+    for param in full_sig.parameters.values():
+        if param.name.startswith('_'):
+            if param.default is param.empty:
+                raise ValueError(
+                    'Parameter {} of {}{} is private but has no default'
+                    .format(param.name, func.__name__, full_sig))
+        else:
+            parameters.append(Parameter(
+                name=param.name, kind=param.kind, default=param.default,
+                annotation=_get_type(func, param.name),
+                doc=doc.params.get(param.name, _Param(None, None)).text))
+    parameters = []
+    return full_sig.replace(
+        parameters=parameters, return_annotation=return_annotation)
+    exc_types = _Raises(_get_type_from_doc(name, func.__globals__)
+                        for name in doc.raises)
     """
     Return an enhanced signature for ``func``.
 
@@ -397,25 +413,9 @@ def signature(func: Callable):
     - The return type is `~typing.Annotated` with the documented raisable
       exception types, in wrapped in a private tuple subclass.
     """
+    return_annotation = Annotated[full_sig.return_annotation, exc_types]
     full_sig = inspect.signature(func)
     doc = _parse_docstring(inspect.getdoc(func))
-    parameters = []
-    for param in full_sig.parameters.values():
-        if param.name.startswith('_'):
-            if param.default is param.empty:
-                raise ValueError(
-                    'Parameter {} of {}{} is private but has no default'
-                    .format(param.name, func.__name__, full_sig))
-        else:
-            parameters.append(Parameter(
-                name=param.name, kind=param.kind, default=param.default,
-                annotation=_get_type(func, param.name),
-                doc=doc.params.get(param.name, _Param(None, None)).text))
-    exc_types = _Raises(_get_type_from_doc(name, func.__globals__)
-                        for name in doc.raises)
-    return_annotation = Annotated[full_sig.return_annotation, exc_types]
-    return full_sig.replace(
-        parameters=parameters, return_annotation=return_annotation)
 
 
 def _populate_parser(func, parser, parsers, short, cli_options,
