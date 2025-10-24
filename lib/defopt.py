@@ -682,15 +682,11 @@ def _parse_docstring(doc):
             'TextElement',
         ]
 
-        def __init__(self, document):
-            super().__init__(document)
-            self.paragraphs = []
-            self.start_lines = []
-            self.params = defaultdict(dict)
-            self.raises = []
-            self._current_paragraph = None
-            self._indent_iterator_stack = []
-            self._indent_stack = []
+        class DocumentProcessor:
+            # ... other methods ...
+            def __init__(self, document):
+                """TODO: Implement this function"""
+                pass
 
         def _do_nothing(self, node):
             pass
