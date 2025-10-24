@@ -682,22 +682,35 @@ def _parse_docstring(doc):
             'TextElement',
         ]
 
-        def __init__(self, document):
-            super().__init__(document)
-            self.paragraphs = []
-            self.start_lines = []
-            self.params = defaultdict(dict)
-            self.raises = []
-            self._current_paragraph = None
-            self._indent_iterator_stack = []
-            self._indent_stack = []
+        visit_block_quote = visit_doctest_block = visit_paragraph
+        depart_block_quote = depart_doctest_block = depart_paragraph
 
-        def _do_nothing(self, node):
-            pass
+        depart_Text = _do_nothing
 
-        def visit_paragraph(self, node):
+        depart_emphasis = depart_strong = depart_title_reference = \
+            _depart_markup
+
+        def visit_literal_block(self, node):
+            text, = node
             self.start_lines.append(node.line)
-            self._current_paragraph = []
+            self.paragraphs.append(
+                re.sub('^|\n', r'\g<0>    ', text))  # indent
+            raise SkipNode
+
+        def depart_enumerated_list(self, node):
+            self._indent_iterator_stack.pop()
+
+        def visit_system_message(self, node):
+            raise SkipNode
+
+        def visit_rubric(self, node):
+            self.visit_paragraph(node)
+
+        def _depart_markup(self, node):
+            self._current_paragraph.append('\033[0m')
+
+        def visit_list_item(self, node):
+            self._indent_stack.append(next(self._indent_iterator_stack[-1]))
 
         def depart_paragraph(self, node):
             text = ''.join(self._current_paragraph)
@@ -708,52 +721,21 @@ def _parse_docstring(doc):
             self.paragraphs.append(text)
             self._current_paragraph = None
 
-        visit_block_quote = visit_doctest_block = visit_paragraph
-        depart_block_quote = depart_doctest_block = depart_paragraph
-
-        def visit_Text(self, node):
-            self._current_paragraph.append(node)
-
-        depart_Text = _do_nothing
-
-        def visit_emphasis(self, node):
-            self._current_paragraph.append('\033[3m')  # *foo*: italic
-
-        def visit_strong(self, node):
-            self._current_paragraph.append('\033[1m')  # **foo**: bold
-
         def visit_title_reference(self, node):
             self._current_paragraph.append('\033[4m')  # `foo`: underlined
 
-        def _depart_markup(self, node):
-            self._current_paragraph.append('\033[0m')
+        def __init__(self, document):
+            super().__init__(document)
+            self.paragraphs = []
+            self.start_lines = []
+            self.params = defaultdict(dict)
+            self.raises = []
+            self._current_paragraph = None
+            self._indent_iterator_stack = []
+            self._indent_stack = []
 
-        depart_emphasis = depart_strong = depart_title_reference = \
-            _depart_markup
-
-        def visit_rubric(self, node):
-            self.visit_paragraph(node)
-
-        def depart_rubric(self, node):
-            # Style consistent with "usage:", "positional arguments:", etc.
-            self._current_paragraph[:] = [
-                (t.lower() if t == t.title() else t) + ':'
-                for t in self._current_paragraph]
-            self.depart_paragraph(node)
-
-        def visit_literal_block(self, node):
-            text, = node
-            self.start_lines.append(node.line)
-            self.paragraphs.append(
-                re.sub('^|\n', r'\g<0>    ', text))  # indent
-            raise SkipNode
-
-        def visit_bullet_list(self, node):
-            self._indent_iterator_stack.append(
-                (node['bullet'] + ' ' for _ in range(len(node))))
-
-        def depart_bullet_list(self, node):
-            self._indent_iterator_stack.pop()
+        def visit_Text(self, node):
+            self._current_paragraph.append(node)
 
         def visit_enumerated_list(self, node):
             enumtype = node['enumtype']
@@ -767,14 +749,38 @@ def _parse_docstring(doc):
             enumerators = [enum.ljust(width) for enum in enumerators]
             self._indent_iterator_stack.append(iter(enumerators))
 
-        def depart_enumerated_list(self, node):
+        def _do_nothing(self, node):
+            pass
+
+        def depart_bullet_list(self, node):
             self._indent_iterator_stack.pop()
 
-        def visit_list_item(self, node):
-            self._indent_stack.append(next(self._indent_iterator_stack[-1]))
+        def depart_rubric(self, node):
+            # Style consistent with "usage:", "positional arguments:", etc.
+            self._current_paragraph[:] = [
+                (t.lower() if t == t.title() else t) + ':'
+                for t in self._current_paragraph]
+            self.depart_paragraph(node)
+
+        def visit_paragraph(self, node):
+            self.start_lines.append(node.line)
+            self._current_paragraph = []
 
         def depart_list_item(self, node):
             self._indent_stack.pop()
+
+        def visit_comment(self, node):
+            self.paragraphs.append(comment_token)
+            # Comments report their line as the *end* line of the comment.
+            self.start_lines.append(
+                node.line - node.children[0].count('\n') - 1)
+            raise SkipNode
+
+        def visit_strong(self, node):
+            self._current_paragraph.append('\033[1m')  # **foo**: bold
+
+        def visit_emphasis(self, node):
+            self._current_paragraph.append('\033[3m')  # *foo*: italic
 
         def visit_field(self, node):
             field_name_node, field_body_node = node
@@ -809,15 +815,9 @@ def _parse_docstring(doc):
                 self.raises.append(name)
             raise SkipNode
 
-        def visit_comment(self, node):
-            self.paragraphs.append(comment_token)
-            # Comments report their line as the *end* line of the comment.
-            self.start_lines.append(
-                node.line - node.children[0].count('\n') - 1)
-            raise SkipNode
-
-        def visit_system_message(self, node):
-            raise SkipNode
+        def visit_bullet_list(self, node):
+            self._indent_iterator_stack.append(
+                (node['bullet'] + ' ' for _ in range(len(node))))
 
     comment_token = object()
     visitor = Visitor(tree)
