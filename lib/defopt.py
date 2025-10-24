@@ -935,7 +935,6 @@ def _make_enum_parser(enum, value=None):
 
 def _is_constructible_from_str(type_):
     try:
-        sig = signature(type_)
         (argname, _), = sig.bind(object()).arguments.items()
     except TypeError:  # Can be raised by signature() or Signature.bind().
         return False
