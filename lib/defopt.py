@@ -719,9 +719,6 @@ def _parse_docstring(doc):
         def visit_emphasis(self, node):
             self._current_paragraph.append('\033[3m')  # *foo*: italic
 
-        def visit_strong(self, node):
-            self._current_paragraph.append('\033[1m')  # **foo**: bold
-
         def visit_title_reference(self, node):
             self._current_paragraph.append('\033[4m')  # `foo`: underlined
 
@@ -766,9 +763,6 @@ def _parse_docstring(doc):
             width = max(map(len, enumerators))
             enumerators = [enum.ljust(width) for enum in enumerators]
             self._indent_iterator_stack.append(iter(enumerators))
-
-        def depart_enumerated_list(self, node):
-            self._indent_iterator_stack.pop()
 
         def visit_list_item(self, node):
             self._indent_stack.append(next(self._indent_iterator_stack[-1]))
