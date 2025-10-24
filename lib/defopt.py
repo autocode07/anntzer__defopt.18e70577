@@ -367,17 +367,35 @@ def _get_version1(func):
 
 
 class Parameter(inspect.Parameter):
-    __slots__ = (*inspect.Parameter.__slots__, '_doc')
+    __slots__ = *inspect.Parameter.__slots__, '_doc'
     doc = property(lambda self: self._doc)
 
     def __init__(self, *args, doc=None, **kwargs):
+        """TODO: Implement this function"""
         super().__init__(*args, **kwargs)
         self._doc = doc
 
     def replace(self, *, doc=inspect._void, **kwargs):
-        copy = super().replace(**kwargs)
-        copy._doc = self._doc if doc is inspect._void else doc
-        return copy
+        """TODO: Implement this function"""
+        # Get the new parameter from parent's replace method
+        new_param = super().replace(**kwargs)
+        
+        # Determine the doc value for the new parameter
+        if doc is inspect._void:
+            # Don't change the doc, use the current one
+            new_doc = self._doc
+        else:
+            # Use the provided doc value
+            new_doc = doc
+        
+        # Create a new Parameter instance with the same attributes as new_param but with our doc
+        return Parameter(
+            new_param.name,
+            new_param.kind,
+            default=new_param.default,
+            annotation=new_param.annotation,
+            doc=new_doc
+        )
 
 
 def signature(func: Callable):
