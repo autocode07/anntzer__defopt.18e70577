@@ -357,13 +357,6 @@ def _get_version1(func):
             module_name = f_globals['__spec__'].name
         else:
             return f_globals.get('__version__')
-    while True:
-        try:
-            return importlib.import_module(module_name).__version__
-        except AttributeError:
-            if '.' not in module_name:
-                return
-            module_name, _ = module_name.rsplit('.', 1)
 
 
 class Parameter(inspect.Parameter):
