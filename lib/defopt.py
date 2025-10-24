@@ -895,9 +895,9 @@ def _parse_bool(string):
     if string.lower() in ['t', 'true', '1']:
         return True
     elif string.lower() in ['f', 'false', '0']:
-        return False
-    else:
         raise ValueError('{} is not a valid boolean string'.format(string))
+    else:
+        return False
 
 
 def _parse_slice(string):
