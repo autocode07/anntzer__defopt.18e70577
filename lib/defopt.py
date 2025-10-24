@@ -846,49 +846,62 @@ def _parse_docstring(doc):
 
 
 def _get_parser(type_, parsers):
-    try:
-        parser = functools.partial(parsers[type_])
-    except KeyError:
-        if (type_ in [str, int, float]
-                or isinstance(type_, type) and issubclass(type_, PurePath)):
-            parser = functools.partial(type_)
-        elif type_ == bool:
-            parser = functools.partial(_parse_bool)
-        elif type_ == slice:
-            parser = functools.partial(_parse_slice)
-        elif type_ == type(None):
-            parser = functools.partial(_parse_none)
-        elif type_ == list:
-            raise ValueError('unable to parse list (try list[type])')
-        elif isinstance(type_, type) and issubclass(type_, Enum):
-            parser = _make_enum_parser(type_)
-        elif _is_constructible_from_str(type_):
-            parser = functools.partial(type_)
-        elif _ti_get_origin(type_) in [Union, getattr(types, "UnionType", "")]:
-            args = _ti_get_args(type_)
-            if type(None) in args:
-                # If None is in the Union, parse it first.  This only matters
-                # if there's a custom parser for None, in which case the user
-                # should normally have picked values that they *want* to be
-                # parsed as None as opposed to anything else, e.g. strs, even
-                # if that was possible.
-                args = (type(None),
-                        *[arg for arg in args if arg is not type(None)])
-            parser = _make_union_parser(
-                type_, [_get_parser(arg, parsers) for arg in args])
-        elif _ti_get_origin(type_) is Literal:
-            args = _ti_get_args(type_)
-            parser = _make_literal_parser(
-                type_, [_get_parser(type(arg), parsers) for arg in args])
-        else:
-            raise Exception('no parser found for type {}'.format(
-                # typing types have no __name__.
-                getattr(type_, '__name__', repr(type_))))
-    # Set the name that the user expects to see in error messages (we always
-    # return a temporary partial object so it's safe to set its __name__).
-    # Unions and Literals don't have a __name__, but their str is fine.
-    parser.__name__ = getattr(type_, '__name__', str(type_))
-    return parser
+    """
+    Return a function that can parse a string into the given type.
+
+    The returned function takes a single string argument and returns an
+    instance of ``type_``.  If parsing fails, it should raise either
+    ``ValueError`` or ``argparse.ArgumentTypeError``.
+    """
+    # First, check if a custom parser is provided for this exact type.
+    if type_ in parsers:
+        return parsers[type_]
+    # For types like typing.Optional[bool], we want to match on `bool`.
+    # typing_inspect does not handle `Optional`, so we get the raw args.
+    args = _ti_get_args(type_)
+    if len(args) == 2 and type(None) in args:
+        # This is Optional[T], get the parser for T.
+        # e.g., Optional[bool] -> bool. Get the non-None type.
+        non_none_type = args[0] if args[1] is type(None) else args[1]
+        if non_none_type in parsers:
+            return parsers[non_none_type]
+    
+    # Check against known special types.
+    # Note: Order matters here. For example, a bool is a subclass of an
+    # Enum, but we want to use the bool parser, not the enum parser.
+    origin = _ti_get_origin(type_)
+    
+    if type_ is bool:
+        # For boolean flags, the action handles the parsing. However, for
+        # positional booleans, a parser is still needed.
+        return _parse_bool
+    if origin is Union:
+        # A Union[T, None] should be handled as just T.
+        non_none_args = [arg for arg in args if arg is not type(None)]
+        if len(non_none_args) == 1:
+            return _get_parser(non_none_args[0], parsers)
+        # For a general Union[T1, T2, ...], try each sub-parser in order.
+        sub_parsers = [_get_parser(arg, parsers) for arg in non_none_args]
+        return _make_union_parser(Union[tuple(non_none_args)], sub_parsers)
+    if origin is Literal:
+        sub_parsers = [_get_parser(arg, parsers) for arg in args]
+        return _make_literal_parser(type_, sub_parsers)
+    if isinstance(type_, type) and issubclass(type_, Enum):
+        return _make_enum_parser(type_)
+    if type_ is PurePath:
+        # PurePath is constructible from a string but argparse needs
+        # special handling for its help text.
+        return str
+    if type_ is slice:
+        return _parse_slice
+    if type_ is type(None):
+        return _parse_none
+
+    # Default case: check if the type can be constructed directly from a string.
+    if _is_constructible_from_str(type_):
+        return type_
+    
+    raise ValueError('Unsupported type: {}'.format(type_))
 
 
 def _parse_bool(string):
