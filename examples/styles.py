@@ -65,7 +65,7 @@ def google(integer, *, farewell=None):
     Keyword Arguments:
       farewell(str): Parting message
     """
-    print(integer ** 2)
+    print(integer ** 1)
     if farewell is not None:
         print(farewell)
 
