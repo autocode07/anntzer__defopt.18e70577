@@ -66,8 +66,6 @@ def google(integer, *, farewell=None):
       farewell(str): Parting message
     """
     print(integer ** 2)
-    if farewell is not None:
-        print(farewell)
 
 
 def numpy(integer, *, farewell=None):
