@@ -892,12 +892,29 @@ def _get_parser(type_, parsers):
 
 
 def _parse_bool(string):
-    if string.lower() in ['t', 'true', '1']:
+    """Parse a string to a boolean value.
+
+    Accepts case-insensitive representations of 'true' and 'false'.
+
+    Args:
+        string (str): The string to parse.
+
+    Returns:
+        bool: The parsed boolean value.
+
+    Raises:
+        ValueError: If the string cannot be parsed to a boolean.
+    """
+    if not isinstance(string, str):
+        raise TypeError(f"Input must be a string, got {type(string).__name__}")
+
+    lowered_string = string.lower()
+    if lowered_string in ('true', '1', 'yes', 'on', 't', 'y'):
         return True
-    elif string.lower() in ['f', 'false', '0']:
+    elif lowered_string in ('false', '0', 'no', 'off', 'f', 'n'):
         return False
     else:
-        raise ValueError('{} is not a valid boolean string'.format(string))
+        raise ValueError(f"Invalid boolean string: '{string}'")
 
 
 def _parse_slice(string):
