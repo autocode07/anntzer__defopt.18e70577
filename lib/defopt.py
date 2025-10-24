@@ -534,27 +534,34 @@ def _add_argument(parser, name, short, _positional=False, **kwargs):
 
 
 def _update_help_string(action, *, show_defaults, show_types):
-    action_help = action.help or ''
-    info = []
-    if (show_types
-            and action.type is not None
-            and action.type.func not in [_make_enum_parser,
-                                         _make_literal_parser]
-            and '%(type)' not in action_help):
-        info.append('type: %(type)s')
-    if (show_defaults
-            and action.const is not False  # i.e. action='store_false'.
-            and not isinstance(action.default, _DefaultList)
-            and '%(default)' not in action_help
-            and action.default is not SUPPRESS):
-        info.append(
-            'default: {}'.format(action.default.name.replace('%', '%%'))
-            if action.type is not None
-               and action.type.func is _make_enum_parser
-               and isinstance(action.default, action.type.args)
-            else 'default: %(default)s')
-    parts = [action.help, '({})'.format(', '.join(info)) if info else '']
-    action.help = '\n'.join(filter(None, parts)) or ''
+    """Update action help string with defaults and/or types if requested."""
+    if action.help is None:
+        action.help = ''
+    
+    help_parts = []
+    if action.help and action.help != SUPPRESS:
+        help_parts.append(action.help)
+    
+    # Add default value if requested and available
+    if (show_defaults and 
+        hasattr(action, 'default') and 
+        action.default is not None and 
+        action.default != SUPPRESS and
+        not isinstance(action.default, _DefaultList) and
+        not isinstance(action, _BooleanOptionalAction)):
+        help_parts.append('(default: {})'.format(action.default))
+    
+    # Add type information if requested and available
+    if (show_types and 
+        hasattr(action, 'type') and 
+        action.type is not None and
+        hasattr(action.type, '__name__')):
+        help_parts.append('(type: {})'.format(action.type.__name__))
+    
+    if help_parts:
+        action.help = ' '.join(help_parts)
+    elif action.help == '':
+        action.help = None
 
 
 def _is_list_like(type_):
