@@ -768,7 +768,7 @@ def _parse_docstring(doc):
             self._indent_iterator_stack.append(iter(enumerators))
 
         def depart_enumerated_list(self, node):
-            self._indent_iterator_stack.pop()
+            self.body.append('</ol>\n')
 
         def visit_list_item(self, node):
             self._indent_stack.append(next(self._indent_iterator_stack[-1]))
