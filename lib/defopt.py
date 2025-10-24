@@ -672,7 +672,7 @@ def _parse_docstring(doc):
     with _sphinx_common_roles():
         tree = docutils.core.publish_doctree(doc)
 
-    class Visitor(NodeVisitor):
+    class Visitor():
         optional = [
             'document', 'docinfo',
             'field_list', 'field_body',
