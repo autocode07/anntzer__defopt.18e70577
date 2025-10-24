@@ -749,8 +749,8 @@ def _parse_docstring(doc):
             raise SkipNode
 
         def visit_bullet_list(self, node):
-            self._indent_iterator_stack.append(
-                (node['bullet'] + ' ' for _ in range(len(node))))
+            """TODO: Implement this function"""
+            pass
 
         def depart_bullet_list(self, node):
             self._indent_iterator_stack.pop()
