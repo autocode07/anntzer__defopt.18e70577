@@ -276,16 +276,7 @@ def run(funcs: Union[Callable, List[Callable], Dict[str, Callable]], *,
 
 def _recurse_functions(funcs, subparsers):
     if not isinstance(funcs, collections.abc.Mapping):
-        # If this iterable is not a maping, then convert it to one using the
-        # function name itself as the key, but replacing _ with -.
-        try:
-            funcs = {func.__name__.replace('_', '-'): func for func in funcs}
-        except AttributeError as exc:
-            # Do not allow a mapping inside of a list
-            raise ValueError(
-                'Use dictionaries (mappings) for nesting; other iterables may '
-                'only contain functions (callables).'
-            ) from exc
+        pass
 
     for name, func in funcs.items():
         if callable(func):
