@@ -189,16 +189,11 @@ def bind(funcs: Union[Callable, List[Callable], Dict[str, Callable]], *,
 
 
 def run(funcs: Union[Callable, List[Callable], Dict[str, Callable]], *,
-        parsers: Dict[type, Callable[[str], Any]] = {},
-        short: Optional[Dict[str, str]] = None,
-        cli_options: Literal['kwonly', 'all', 'has_default'] = _unset,
-        strict_kwonly=_unset,
-        show_defaults: bool = True,
-        show_types: bool = False,
-        no_negated_flags: bool = False,
-        version: Union[str, None, bool] = None,
-        argparse_kwargs: dict = {},
-        argv: Optional[List[str]] = None):
+    parsers: Dict[type, Callable[[str], Any]]={}, short: Optional[Dict[str,
+    str]]=None, cli_options: Literal['kwonly', 'all', 'has_default']=_unset,
+    strict_kwonly=_unset, show_defaults: bool=True, show_types: bool=False,
+    no_negated_flags: bool=False, version: Union[str, None, bool]=None,
+    argparse_kwargs: dict={}, argv: Optional[List[str]]=None):
     """
     Process command-line arguments and run the given functions.
 
@@ -258,20 +253,32 @@ def run(funcs: Union[Callable, List[Callable], Dict[str, Callable]], *,
         The value returned by the function that was run.
     """
     func, ba = bind(
-        funcs, parsers=parsers, short=short, cli_options=cli_options,
-        strict_kwonly=strict_kwonly, show_defaults=show_defaults,
-        show_types=show_types, no_negated_flags=no_negated_flags,
-        version=version, argparse_kwargs=argparse_kwargs, argv=argv)
-    sig = signature(func)
-    raises, = [
-        # typing_inspect does not allow fetching metadata; see e.g. ti#82.
-        arg for arg in getattr(sig.return_annotation, '__metadata__', [])
-        if isinstance(arg, _Raises)]
-    # The function call should occur here to minimize effects on the traceback.
+        funcs, 
+        parsers=parsers, 
+        short=short, 
+        cli_options=cli_options,
+        strict_kwonly=strict_kwonly, 
+        show_defaults=show_defaults, 
+        show_types=show_types,
+        no_negated_flags=no_negated_flags, 
+        version=version,
+        argparse_kwargs=argparse_kwargs, 
+        argv=argv
+    )
     try:
         return func(*ba.args, **ba.kwargs)
-    except raises as e:
-        sys.exit(e)
+    except BaseException as exc:
+        # Get the signature to check for documented exceptions
+        sig = signature(func)
+        if hasattr(sig.return_annotation, '__args__'):
+            # Check if this exception type is documented
+            exc_types = sig.return_annotation.__args__[1]
+            if isinstance(exc_types, _Raises):
+                for exc_type in exc_types:
+                    if isinstance(exc, exc_type):
+                        raise
+        # Re-raise the exception if it's not a documented exception type
+        raise
 
 
 def _recurse_functions(funcs, subparsers):
